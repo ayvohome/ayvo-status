@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { createServer } from 'node:http';
-import { day, merge, probe } from './check.mjs';
+import { day, merge, notes, probe } from './check.mjs';
 const at = (s) => new Date(s), up = [{ id: 'a', ok: true, ms: 10 }, { id: 'b', ok: true, ms: 20 }], aDown = [{ id: 'a', ok: false, ms: null }, up[1]], bDown = [up[0], { id: 'b', ok: false, ms: null }];
 assert.equal(day(at('2026-12-25T23:30:00Z')), '2026-12-26', 'Tage nach deutscher Zeit');
 let s = merge(null, up, at('2026-12-26T10:00:00Z'));
@@ -18,4 +18,6 @@ let hits = 0; const srv = createServer((q, r) => { hits++; r.statusCode = q.url 
 const base = `http://127.0.0.1:${srv.address().port}`;
 assert.equal((await probe({ id: 'x', check: `${base}/`, ok: [401] }, 1)).ok, true, 'ein Aussetzer zählt nicht'); hits = 0;
 assert.deepEqual(await probe({ id: 'x', check: `${base}/kaputt`, ok: [200] }, 1).then((r) => [r.ok, hits]), [false, 3]); srv.close();
+assert.equal(notes({ error: 'x' }), null); assert.deepEqual(notes([]), []);
+assert.deepEqual(notes([{ id: 'x', titel: 'T', stand: 'behebung', schritte: [{ zeit: '2026-12-26T10:00:00.000Z', text: 'a', by: 'b' }, { zeit: 'x', text: 'c' }] }, { titel: 'leer', stand: 'behebung', schritte: [] }, null]), [{ titel: 'T', stand: 'behebung', schritte: [{ zeit: '2026-12-26T10:00:00.000Z', text: 'a' }] }]);
 console.log('monitor ok');

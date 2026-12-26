@@ -17,7 +17,9 @@ Eintrag in `public/dienste.json` ergänzen: `check` ist die geprüfte Adresse, `
 
 ## Meldung veröffentlichen
 
-`public/meldungen.json` direkt auf GitHub bearbeiten. Nach etwa einer Minute steht sie auf der Seite:
+Im Panel auf websites.ayvo-home.eu unter „Status-Meldungen“. Die Messung holt sie ab und legt sie im Branch `data` neben die Messwerte, deshalb bleiben sie auch bei einem Ausfall des Servers stehen.
+
+Ist das Panel selbst nicht erreichbar: `public/meldungen.json` direkt auf GitHub bearbeiten. Nach etwa einer Minute steht sie auf der Seite:
 
 ```json
 [

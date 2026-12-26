@@ -66,7 +66,8 @@ function span(ms) {
 }
 const names = (list) => (list.length < 2 ? list.join('') : `${list.slice(0, -1).join(', ')} und ${list.at(-1)}`);
 
-let services = [], data = null, notes = [], first = true;
+let services = [], data = null, first = true;
+const notes = { panel: [], hand: [] };
 const openRows = new Set();
 
 function hero() {
@@ -164,10 +165,10 @@ function history() {
   $('ausfaelle').replaceChildren(...(rows.length ? rows : [el('div', { className: 'event' }, tile('check', 'green'), el('span', {}, el('b', {}, 'Bisher keine Ausfälle gemessen'), el('small', {}, `Messung seit ${dayText(dayKey(new Date(data.since)), { day: 'numeric', month: 'long', year: 'numeric' })}`)), el('span', {}))]));
 }
 
-/** Von Hand gepflegte Meldungen aus meldungen.json. Erledigte verschwinden nach drei Tagen. */
+/** Meldungen aus dem Panel (Branch data) und von Hand gepflegte aus meldungen.json. Erledigte verschwinden nach drei Tagen. */
 function messages() {
   const WORDS = { pruefung: 'Wir prüfen das', behebung: 'Wird behoben', beobachtung: 'Wird beobachtet', geplant: 'Geplante Wartung', erledigt: 'Erledigt' };
-  const show = notes.filter((n) => n.stand !== 'erledigt' || Date.now() - Date.parse(n.schritte?.at(-1)?.zeit) < 3 * 864e5);
+  const show = [...notes.hand, ...notes.panel].filter((n) => n.stand !== 'erledigt' || Date.now() - Date.parse(n.schritte?.at(-1)?.zeit) < 3 * 864e5);
   $('meldungen').replaceChildren(...show.map((n) => el('article', { className: 'message' },
     el('span', { className: `state${n.stand === 'geplant' || n.stand === 'erledigt' ? ' plan' : ''}` }, WORDS[n.stand] ?? 'Hinweis'),
     el('h2', {}, n.titel),
@@ -176,9 +177,11 @@ function messages() {
 
 const load = async (url) => { const r = await fetch(url, { cache: 'no-cache' }); if (!r.ok) throw new Error(`${r.status} ${url}`); return r.json(); };
 async function refresh() {
-  const [d, n] = await Promise.allSettled([load(`${DATA}?t=${Math.floor(Date.now() / 60_000)}`), load('meldungen.json')]);
+  const t = Math.floor(Date.now() / 60_000);
+  const [d, n, p] = await Promise.allSettled([load(`${DATA}?t=${t}`), load('meldungen.json'), LOCAL ? [] : load(`${DATA.replace('status.json', 'meldungen.json')}?t=${t}`)]);
   if (d.status === 'fulfilled') data = d.value;
-  if (n.status === 'fulfilled') notes = n.value;
+  if (n.status === 'fulfilled') notes.hand = n.value;
+  if (p.status === 'fulfilled') notes.panel = p.value;
   hero(); messages(); list(); history();
   first = false;
 }

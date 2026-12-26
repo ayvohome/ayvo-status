@@ -22,10 +22,11 @@ jobs:
           if git ls-remote --exit-code --heads origin data > /dev/null; then
             git fetch --depth=1 origin data
             git show FETCH_HEAD:status.json > "$RUNNER_TEMP/status.json"
+            git show FETCH_HEAD:meldungen.json > "$RUNNER_TEMP/meldungen.json" 2> /dev/null || echo '[]' > "$RUNNER_TEMP/meldungen.json"
           elif [ $? -ne 2 ]; then
             echo "GitHub antwortet nicht. Nichts überschreiben."; exit 1
           fi
-      - run: node monitor/check.mjs "$RUNNER_TEMP/status.json"
+      - run: node monitor/check.mjs "$RUNNER_TEMP/status.json" "$RUNNER_TEMP/meldungen.json"
       - name: Messwerte speichern
         id: speichern
         env:
@@ -35,7 +36,9 @@ jobs:
           GIT_COMMITTER_EMAIL: actions@users.noreply.github.com
         run: |
           blob=$(git hash-object -w "$RUNNER_TEMP/status.json")
-          tree=$(printf '100644 blob %s\tstatus.json\n' "$blob" | git mktree)
+          [ -f "$RUNNER_TEMP/meldungen.json" ] || echo '[]' > "$RUNNER_TEMP/meldungen.json"
+          notes=$(git hash-object -w "$RUNNER_TEMP/meldungen.json")
+          tree=$(printf '100644 blob %s\tstatus.json\n100644 blob %s\tmeldungen.json\n' "$blob" "$notes" | git mktree)
           stand=$(git commit-tree "$tree" -m 'Messwerte')
           git push --force origin "$stand":refs/heads/data
           echo "stand=$stand" >> "$GITHUB_OUTPUT"
