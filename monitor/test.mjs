@@ -1,0 +1,17 @@
+import assert from 'node:assert/strict';
+import { createServer } from 'node:http';
+import { day, merge, probe } from './check.mjs';
+const at = (s) => new Date(s), up = [{ id: 'a', ok: true, ms: 10 }, { id: 'b', ok: true, ms: 20 }], aDown = [{ id: 'a', ok: false, ms: null }, up[1]], bDown = [up[0], { id: 'b', ok: false, ms: null }];
+assert.equal(day(at('2026-12-25T23:30:00Z')), '2026-12-26', 'Tage nach deutscher Zeit');
+let s = merge(null, up, at('2026-12-26T10:00:00Z'));
+assert.deepEqual(s.services.a, { ok: true, ms: 10, days: { '2026-12-26': [1, 1] } }); assert.deepEqual(s.incidents, []);
+s = merge(s, aDown, at('2026-12-26T10:05:00Z')); assert.deepEqual(s.incidents, [{ start: '2026-12-26T10:05:00.000Z', end: null, services: ['a'] }]);
+s = merge(s, bDown, at('2026-12-26T10:10:00Z')); assert.equal(s.incidents.length, 1, 'ein laufender Ausfall bleibt einer'); assert.deepEqual(s.incidents[0].services, ['a', 'b']);
+s = merge(s, up, at('2026-12-26T10:15:00Z')); assert.equal(s.incidents[0].end, '2026-12-26T10:15:00.000Z'); assert.deepEqual(s.services.a.days['2026-12-26'], [4, 3]);
+s = merge(s, aDown, at('2026-12-26T11:00:00Z')); assert.equal(s.incidents.length, 2, 'neuer Ausfall, neuer Eintrag');
+s = merge(s, up, at('2027-04-26T10:00:00Z')); assert.deepEqual(Object.keys(s.services.a.days), ['2027-04-26'], 'nach 90 Tagen fallen alte Tage weg'); assert.equal(s.since, '2026-12-26T10:00:00.000Z');
+let hits = 0; const srv = createServer((q, r) => { hits++; r.statusCode = q.url === '/kaputt' ? 502 : hits < 2 ? 500 : 401; r.end(); }).listen(0); await new Promise((ok) => srv.once('listening', ok));
+const base = `http://127.0.0.1:${srv.address().port}`;
+assert.equal((await probe({ id: 'x', check: `${base}/`, ok: [401] }, 1)).ok, true, 'ein Aussetzer zählt nicht'); hits = 0;
+assert.deepEqual(await probe({ id: 'x', check: `${base}/kaputt`, ok: [200] }, 1).then((r) => [r.ok, hits]), [false, 3]); srv.close();
+console.log('monitor ok');

@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; connect-src 'self' https://raw.githubusercontent.com; base-uri 'none'; form-action 'none'">
+  <meta name="theme-color" content="#0d0e12">
+  <meta name="description" content="Laufen die Dienste von Ayvo? Aktueller Stand und Ausfälle der letzten 90 Tage.">
+  <title>Ayvo Status</title>
+  <link rel="icon" href="assets/ayvo.png">
+  <link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
+  <link rel="preload" href="assets/figtree.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="status.css">
+  <script src="status.js" defer></script>
+</head>
+<body>
+  <a class="skip" href="#inhalt">Zum Inhalt</a>
+  <header class="top">
+    <a class="brand" href="./" aria-label="Ayvo Status"><img src="assets/mark.png" alt="" width="33" height="26"><span class="wordmark" aria-hidden="true">AYVO</span><span class="sep"></span><span class="label">Status</span></a>
+    <a class="pill" href="https://ayvo-home.eu/">Zur Website</a>
+  </header>
+  <main id="inhalt" tabindex="-1">
+    <section id="jetzt" class="hero" data-state="laden">
+      <div class="hero-text" aria-live="polite">
+        <h1 id="titel">Stand wird geladen</h1>
+        <p id="satz"></p>
+        <p id="zeit" class="when"></p>
+      </div>
+      <div id="haus" class="house" aria-hidden="true"></div>
+    </section>
+    <div id="meldungen"></div>
+    <div id="dienste"></div>
+    <section id="verlauf" class="history" hidden>
+      <h2>Ausfälle</h2>
+      <div id="ausfaelle" class="card"></div>
+    </section>
+    <noscript><p class="note">Diese Seite braucht JavaScript, um den aktuellen Stand zu laden.</p></noscript>
+  </main>
+  <footer>
+    <p>Gemessen wird von außerhalb unserer Server, meist alle 5 bis 15 Minuten. Kurze Aussetzer dazwischen können fehlen.</p>
+    <nav aria-label="Rechtliches"><a href="https://ayvo-home.eu/support">Support</a><a href="https://ayvo-home.eu/impressum">Impressum</a><a href="https://ayvo-home.eu/datenschutz">Datenschutz</a></nav>
+  </footer>
+  <div id="tipp" class="tip" hidden></div>
+</body>
+</html>

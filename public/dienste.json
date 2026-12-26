@@ -1,0 +1,14 @@
+[
+  { "id": "website", "name": "Website", "text": "ayvo-home.eu", "group": "Für alle", "icon": "globe", "color": "blue", "url": "https://ayvo-home.eu/", "check": "https://ayvo-home.eu/", "ok": [200] },
+  { "id": "shop", "name": "Shop", "text": "Produkte und Bestellungen", "group": "Für alle", "icon": "bag", "color": "orange", "url": "https://shop.ayvo-home.eu/", "check": "https://shop.ayvo-home.eu/api/products", "ok": [200] },
+  { "id": "ai", "name": "Ayvo AI", "text": "Chat mit der KI", "group": "Für alle", "icon": "chat", "color": "violet", "url": "https://ai.ayvo-home.eu/", "check": "https://ai.ayvo-home.eu/api/ai/status", "ok": [200, 401] },
+  { "id": "meet", "name": "Meet", "text": "Videogespräche", "group": "Für alle", "icon": "video", "color": "green", "url": "https://meet.ayvo-home.eu/", "check": "https://meet.ayvo-home.eu/api/me", "ok": [200, 401] },
+  { "id": "payment", "name": "Payment", "text": "Zahlungen und Dashboard", "group": "Für Partner und Entwickler", "icon": "card", "color": "green", "url": "https://payment.ayvo-home.eu/", "check": "https://payment.ayvo-home.eu/api/health", "ok": [200] },
+  { "id": "api", "name": "API", "text": "Schnittstelle für Entwickler", "group": "Für Partner und Entwickler", "icon": "code", "color": "blue", "url": "https://api.ayvo-home.eu/", "check": "https://api.ayvo-home.eu/v1/models", "ok": [200, 401] },
+  { "id": "developers", "name": "Entwicklung", "text": "Aufgaben und Projekte", "group": "Für Partner und Entwickler", "icon": "branch", "color": "violet", "url": "https://developers.ayvo-home.eu/", "check": "https://developers.ayvo-home.eu/api/me", "ok": [200, 401] },
+  { "id": "partner", "name": "Partner", "text": "Infos und Anfragen", "group": "Für Partner und Entwickler", "icon": "users", "color": "pink", "url": "https://partner.ayvo-home.eu/", "check": "https://partner.ayvo-home.eu/", "ok": [200] },
+  { "id": "team", "name": "Team-Panel", "text": "Tickets und Verwaltung", "group": "Für Team und Tester", "icon": "ticket", "color": "blue", "url": "https://team.ayvo-home.eu/", "check": "https://team.ayvo-home.eu/api/me", "ok": [200, 401] },
+  { "id": "drive", "name": "Drive", "text": "Dateien im Team", "group": "Für Team und Tester", "icon": "folder", "color": "yellow", "url": "https://drive.ayvo-home.eu/", "check": "https://drive.ayvo-home.eu/api/me", "ok": [200, 401] },
+  { "id": "email", "name": "Webmail", "text": "Oberfläche für E-Mails", "group": "Für Team und Tester", "icon": "mail", "color": "orange", "url": "https://email.ayvo-home.eu/", "check": "https://email.ayvo-home.eu/api/me", "ok": [200, 401] },
+  { "id": "beta", "name": "Beta-Portal", "text": "Neues vorab testen", "group": "Für Team und Tester", "icon": "flask", "color": "pink", "url": "https://beta.ayvo-home.eu/", "check": "https://beta.ayvo-home.eu/", "ok": [200] }
+]

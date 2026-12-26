@@ -1,0 +1,58 @@
+// Prüft alle Dienste von außen und schreibt das Ergebnis fort: node monitor/check.mjs status.json
+import { existsSync } from 'node:fs';
+import { readFile, writeFile } from 'node:fs/promises';
+import { pathToFileURL } from 'node:url';
+
+const KEEP_DAYS = 90, KEEP_INCIDENTS = 60;
+export const day = (at) => new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Berlin' }).format(at);
+
+/** Eine Messung einrechnen. results: [{ id, ok, ms }] */
+export function merge(state, results, now = new Date()) {
+  const at = now.toISOString(), today = day(now), first = day(new Date(now - (KEEP_DAYS - 1) * 864e5));
+  const next = { since: state?.since ?? at, updated: at, services: {}, incidents: structuredClone(state?.incidents ?? []) };
+  for (const { id, ok, ms } of results) {
+    const old = state?.services?.[id];
+    const days = Object.fromEntries(Object.entries(old?.days ?? {}).filter(([d]) => d >= first));
+    const [n, good] = days[today] ?? [0, 0];
+    days[today] = [n + 1, good + (ok ? 1 : 0)];
+    next.services[id] = { ok, ms: ok ? ms : null, days };
+  }
+  const down = results.filter((r) => !r.ok).map((r) => r.id);
+  const open = next.incidents.find((i) => !i.end);
+  if (down.length && open) open.services = [...new Set([...open.services, ...down])];
+  else if (down.length) next.incidents.unshift({ start: at, end: null, services: down });
+  else if (open) open.end = at;
+  next.incidents = next.incidents.slice(0, KEEP_INCIDENTS);
+  return next;
+}
+
+const wait = (ms) => new Promise((ok) => setTimeout(ok, ms));
+async function ask(url, ok) {
+  const t = performance.now();
+  try {
+    const r = await fetch(url, { signal: AbortSignal.timeout(12_000), headers: { 'user-agent': 'Ayvo-Status/1.0' } });
+    await r.arrayBuffer();
+    return { ok: ok.includes(r.status), ms: Math.round(performance.now() - t) };
+  } catch { return { ok: false, ms: null }; }
+}
+/** Erst nach drei Fehlversuchen gilt ein Dienst als gestört, damit ein einzelner Aussetzer keinen Ausfall meldet. */
+export async function probe(service, pause = 10_000) {
+  let r;
+  for (let i = 0; i < 3; i++) {
+    if (i) await wait(pause);
+    r = await ask(service.check, service.ok);
+    if (r.ok) break;
+  }
+  return { id: service.id, ...r };
+}
+
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  const file = process.argv[2];
+  const services = JSON.parse(await readFile(new URL('../public/dienste.json', import.meta.url), 'utf8'));
+  const results = await Promise.all(services.map((s) => probe(s)));
+  // Ist gar nichts erreichbar, erst prüfen, ob die Messstelle selbst Internet hat
+  if (results.every((r) => !r.ok) && !(await ask('https://api.github.com/zen', [200, 403, 429])).ok) throw new Error('Die Messstelle hat kein Internet. Nichts gespeichert.');
+  const state = existsSync(file) ? JSON.parse(await readFile(file, 'utf8')) : null;
+  await writeFile(file, JSON.stringify(merge(state, results)));
+  console.log(results.map((r) => `${r.ok ? 'ok    ' : 'FEHLER'} ${r.id} ${r.ms ?? '-'} ms`).join('\n'));
+}
