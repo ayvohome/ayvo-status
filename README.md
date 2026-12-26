@@ -5,7 +5,7 @@ Zeigt, ob die Dienste von Ayvo erreichbar sind. Die Seite liegt bei GitHub Pages
 ## So funktioniert es
 
 - `public/`: die Seite. Jeder Push auf `main` veröffentlicht sie (`.github/workflows/seite.yml`).
-- `monitor/check.mjs`: prüft alle Dienste von außen, geplant alle 5 Minuten (`.github/workflows/messen.yml`). GitHub lässt geplante Abläufe oft stundenlang aus. Von Hand: Actions, Messen, Run workflow. Ein Dienst gilt nach drei Fehlversuchen als gestört.
+- `monitor/check.mjs`: prüft alle Dienste von außen, alle 5 Minuten (`.github/workflows/messen.yml`). Den Takt gibt der Ayvo-Server (Bot, `STATUS_GITHUB_TOKEN`), weil GitHub geplante Abläufe oft stundenlang auslässt. Bleibt der Anstoß 7 Minuten aus, startet die Wache im selben Ablauf die nächste Messung. So wird auch gemessen, wenn der Server ausfällt. Von Hand: Actions, Messen, Run workflow. Ein Dienst gilt nach drei Fehlversuchen als gestört.
 - Branch `data`: die Messwerte der letzten 90 Tage und der letzten 24 Stunden (Umschalter Täglich und Stündlich). Er wird bei jeder Messung überschrieben, bitte nicht von Hand ändern.
 - Sind die Werte älter als 20 Minuten, sagt die Seite das und zeigt kein Grün mehr.
 

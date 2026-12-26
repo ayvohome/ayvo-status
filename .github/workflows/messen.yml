@@ -7,12 +7,13 @@ on:
   workflow_dispatch:
 permissions:
   contents: write
-concurrency:
-  group: messen
 jobs:
   messen:
     runs-on: ubuntu-latest
     timeout-minutes: 5
+    concurrency: messen
+    outputs:
+      stand: ${{ steps.speichern.outputs.stand }}
     steps:
       - uses: actions/checkout@v5
       # Die Messwerte liegen im Branch "data", immer als ein einziger Commit
@@ -26,6 +27,7 @@ jobs:
           fi
       - run: node monitor/check.mjs "$RUNNER_TEMP/status.json"
       - name: Messwerte speichern
+        id: speichern
         env:
           GIT_AUTHOR_NAME: Ayvo Status
           GIT_AUTHOR_EMAIL: actions@users.noreply.github.com
@@ -34,4 +36,30 @@ jobs:
         run: |
           blob=$(git hash-object -w "$RUNNER_TEMP/status.json")
           tree=$(printf '100644 blob %s\tstatus.json\n' "$blob" | git mktree)
-          git push --force origin "$(git commit-tree "$tree" -m 'Messwerte')":refs/heads/data
+          stand=$(git commit-tree "$tree" -m 'Messwerte')
+          git push --force origin "$stand":refs/heads/data
+          echo "stand=$stand" >> "$GITHUB_OUTPUT"
+  # Normalerweise stößt der Ayvo-Server alle 5 Minuten die nächste Messung an. Bleibt sie 7 Minuten aus (zum Beispiel, weil
+  # der Server selbst ausgefallen ist), startet die Wache sie. Zum Abschalten den Ablauf unter Actions deaktivieren.
+  wache:
+    needs: messen
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    permissions:
+      actions: write
+    steps:
+      - name: Auf die nächste Messung warten
+        env:
+          GH_TOKEN: ${{ github.token }}
+          STAND: ${{ needs.messen.outputs.stand }}
+        run: |
+          jetzt() { git ls-remote "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" refs/heads/data | cut -f1; }
+          stand=${STAND:-$(jetzt || true)}
+          for i in $(seq 1 21); do
+            sleep 20
+            neu=$(jetzt || true)
+            if [ -n "$neu" ] && [ "$neu" != "$stand" ]; then echo "Es wurde wieder gemessen."; exit 0; fi
+          done
+          echo "Seit 7 Minuten keine neue Messung. Ich starte sie selbst."
+          gh workflow run messen.yml --repo "$GITHUB_REPOSITORY" --ref main
