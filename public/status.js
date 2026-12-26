@@ -46,8 +46,17 @@ const dayKey = (d) => new Intl.DateTimeFormat('sv-SE', TZ).format(d);
 const dayText = (key, o = { day: 'numeric', month: 'long' }) => new Intl.DateTimeFormat('de-DE', { timeZone: 'UTC', ...o }).format(new Date(`${key}T12:00:00Z`));
 const clock = (d) => new Intl.DateTimeFormat('de-DE', { ...TZ, hour: '2-digit', minute: '2-digit' }).format(d);
 const lastDays = (n) => { const base = new Date(`${dayKey(new Date())}T12:00:00Z`); return Array.from({ length: n }, (_, i) => new Date(base - (n - 1 - i) * 864e5).toISOString().slice(0, 10)); };
+const hourText = (key) => { const a = new Date(`${key}:00:00Z`), h = (d) => new Intl.DateTimeFormat('de-DE', { ...TZ, hour: 'numeric' }).format(d).replace(/\D/g, ''); return `${dayText(dayKey(a))}, ${Number(h(a))} bis ${Number(h(new Date(+a + 36e5))) || 24} Uhr`; };
+const lastHours = (n) => Array.from({ length: n }, (_, i) => new Date(Date.now() - (n - 1 - i) * 36e5).toISOString().slice(0, 13));
+/** Zeitraum der Balken: Werte aus der Messung, Achse und Beschriftung */
+const RANGES = {
+  stunden: { values: 'hours', keys: () => lastHours(24), text: hourText, span: () => 'Letzte 24 Stunden', trouble: 'Stunden mit Störungen', title: 'Erreichbar in den letzten 24 Stunden', quiet: 'In den letzten 24 Stunden keine Störung gemessen.' },
+  tage: { values: 'days', keys: () => lastDays(90), text: dayText, span: () => (matchMedia('(max-width: 720px)').matches ? 'Letzte 30 Tage' : 'Letzte 90 Tage'), trouble: 'Tage mit Störungen', title: 'Erreichbar seit Beginn der Messung, höchstens 90 Tage', quiet: 'Seit Beginn der Messung keine Störung.' },
+};
+let range = 'tage';
+try { if (localStorage.getItem('zeitraum') === 'stunden') range = 'stunden'; } catch { /* Speicher gesperrt */ }
 /** Nie aufrunden: 100 % steht nur da, wenn wirklich jede Messung gut war. */
-const percent = ([n, ok]) => (n ? `${(Math.floor((ok / n) * 1e4) / 100).toLocaleString('de-DE')} %` : 'Neu');
+const percent = ([n, ok]) => (n ? `${(Math.floor((ok / n) * 1e4) / 100).toLocaleString('de-DE')} %` : 'Offen');
 function span(ms) {
   const m = Math.max(1, Math.round(ms / 60_000));
   if (m < 60) return `${m} ${m === 1 ? 'Minute' : 'Minuten'}`;
@@ -94,7 +103,7 @@ const glow = (id, on) => $('haus').querySelector(`[data-id="${id}"]`)?.classList
 
 function bar(key, value) {
   const i = el('i', { className: value ? 'has' : 'none' });
-  i.dataset.day = key;
+  i.dataset.key = key;
   i.dataset.text = value ? (value[0] === value[1] ? 'Durchgehend erreichbar' : `${percent(value)} erreichbar`) : 'Keine Messung';
   if (value && value[1] < value[0]) { // gestörter Anteil als Füllhöhe, mindestens zwei Fünftel, damit er auffällt
     const part = Math.max(40, 100 * (1 - value[1] / value[0]));
@@ -103,25 +112,25 @@ function bar(key, value) {
   return i;
 }
 
-function row(s, days) {
-  const m = data?.services[s.id], all = Object.values(m?.days ?? {}).reduce((a, [n, ok]) => [a[0] + n, a[1] + ok], [0, 0]);
+function row(s, keys) {
+  const R = RANGES[range], m = data?.services[s.id], values = Object.fromEntries(Object.entries(m?.[R.values] ?? {}).filter(([k]) => k >= keys[0])), all = Object.values(values).reduce((a, [n, ok]) => [a[0] + n, a[1] + ok], [0, 0]);
   const fresh = data && Date.now() - Date.parse(data.updated) <= STALE, bad = m && !m.ok && fresh, id = `mehr-${s.id}`, open = openRows.has(s.id);
   const button = el('button', { className: 'row', type: 'button', 'aria-expanded': String(open), 'aria-controls': id },
     tile(s.icon, s.color),
     el('span', { className: 'name' }, el('b', {}, s.name), el('small', { className: bad ? 'bad' : '' }, bad ? 'Nicht erreichbar' : s.text)),
-    el('span', { className: 'bars', 'aria-hidden': 'true' }, ...days.map((d) => bar(d, m?.days[d]))),
-    el('span', { className: 'share', title: 'Erreichbar seit Beginn der Messung, höchstens 90 Tage' }, percent(all)),
+    el('span', { className: `bars ${R.values}`, 'aria-hidden': 'true' }, ...keys.map((k) => bar(k, values[k]))),
+    el('span', { className: 'share', title: R.title }, percent(all)),
     icon('down', 'chev'));
   const item = el('div', { className: `item${open ? ' open' : ''}` }, button);
-  const troubled = Object.entries(m?.days ?? {}).filter(([, [n, ok]]) => ok < n).sort().reverse();
+  const troubled = Object.entries(values).filter(([, [n, ok]]) => ok < n).sort().reverse();
   const more = el('div', { className: 'more', id, hidden: !open },
     el('dl', { className: 'facts' },
       el('div', {}, el('dt', {}, 'Gerade'), el('dd', {}, !m || !fresh ? 'Unbekannt' : m.ok ? 'Erreichbar' : 'Gestört')),
       el('div', {}, el('dt', {}, 'Antwortzeit'), el('dd', {}, m?.ms ? `${(m.ms / 1000).toLocaleString('de-DE', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} s` : 'Keine')),
       el('div', {}, el('dt', {}, 'Messungen'), el('dd', {}, all[0].toLocaleString('de-DE')))),
     troubled.length
-      ? el('table', {}, el('caption', {}, 'Tage mit Störungen'), el('tbody', {}, ...troubled.slice(0, 10).map(([d, v]) => el('tr', {}, el('th', { scope: 'row' }, dayText(d)), el('td', {}, `${percent(v)} erreichbar`)))))
-      : el('p', { className: 'quiet' }, all[0] ? 'Seit Beginn der Messung keine Störung.' : 'Noch keine Messwerte.'),
+      ? el('table', {}, el('caption', {}, R.trouble), el('tbody', {}, ...troubled.slice(0, 10).map(([d, v]) => el('tr', {}, el('th', { scope: 'row' }, R.text(d)), el('td', {}, `${percent(v)} erreichbar`)))))
+      : el('p', { className: 'quiet' }, all[0] ? R.quiet : 'Noch keine Messwerte.'),
     el('a', { className: 'visit', href: s.url }, `${s.name} öffnen`));
   button.onclick = () => { const on = !openRows.has(s.id); on ? openRows.add(s.id) : openRows.delete(s.id); more.hidden = !on; item.classList.toggle('open', on); button.setAttribute('aria-expanded', String(on)); };
   item.onpointerenter = () => glow(s.id, true);
@@ -131,10 +140,13 @@ function row(s, days) {
 }
 
 function list() {
-  const days = lastDays(90), groups = [...new Set(services.map((s) => s.group))], focus = document.activeElement?.getAttribute('aria-controls');
-  $('dienste').replaceChildren(...groups.map((g, i) => el('section', { className: 'group' },
-    el('div', { className: 'group-head' }, el('h2', {}, g), i ? null : el('span', { id: 'zeitraum' }, matchMedia('(max-width: 720px)').matches ? 'Letzte 30 Tage' : 'Letzte 90 Tage')),
-    el('div', { className: 'card' }, ...services.filter((s) => s.group === g).map((s) => row(s, days))))));
+  const keys = RANGES[range].keys(), groups = [...new Set(services.map((s) => s.group))], focus = document.activeElement?.getAttribute('aria-controls');
+  $('dienste').replaceChildren(...groups.map((g) => el('section', { className: 'group' },
+    el('div', { className: 'group-head' }, el('h2', {}, g)),
+    el('div', { className: 'card' }, ...services.filter((s) => s.group === g).map((s) => row(s, keys))))));
+  $('zeitraum').hidden = false;
+  $('spanne').textContent = RANGES[range].span();
+  for (const b of document.querySelectorAll('[data-range]')) b.setAttribute('aria-pressed', String(b.dataset.range === range));
   if (focus) document.querySelector(`[aria-controls="${focus}"]`)?.focus({ preventScroll: true });
 }
 
@@ -176,7 +188,7 @@ document.addEventListener('pointermove', (e) => {
   const b = e.pointerType === 'mouse' && e.target.closest?.('.bars i');
   tip.hidden = !b;
   if (!b) return;
-  tip.replaceChildren(el('b', {}, dayText(b.dataset.day)), b.dataset.text);
+  tip.replaceChildren(el('b', {}, RANGES[range].text(b.dataset.key)), b.dataset.text);
   const r = b.getBoundingClientRect(), t = tip.getBoundingClientRect();
   const x = Math.min(innerWidth - t.width - 12, Math.max(12, r.left + r.width / 2 - t.width / 2));
   tip.style.transform = `translate(${x}px, ${r.top - t.height - 8 < 8 ? r.bottom + 8 : r.top - t.height - 8}px)`;
@@ -184,6 +196,7 @@ document.addEventListener('pointermove', (e) => {
 addEventListener('scroll', () => { tip.hidden = true; }, { passive: true });
 matchMedia('(max-width: 720px)').addEventListener('change', list);
 
+for (const b of document.querySelectorAll('[data-range]')) b.onclick = () => { range = b.dataset.range; try { localStorage.setItem('zeitraum', range); } catch { /* gilt dann nur für diesen Besuch */ } list(); };
 load('dienste.json').then((s) => { services = s; house(false); return refresh(); }).catch(() => hero());
 setInterval(() => { if (!document.hidden && services.length) refresh(); }, 60_000);
 document.addEventListener('visibilitychange', () => { if (!document.hidden && services.length) refresh(); });

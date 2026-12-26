@@ -3,19 +3,26 @@ import { existsSync } from 'node:fs';
 import { readFile, writeFile } from 'node:fs/promises';
 import { pathToFileURL } from 'node:url';
 
-const KEEP_DAYS = 90, KEEP_INCIDENTS = 60;
+const KEEP_DAYS = 90, KEEP_HOURS = 24, KEEP_INCIDENTS = 60;
 export const day = (at) => new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Berlin' }).format(at);
+
+/** Stunde in UTC, damit die Zeitumstellung keine Stunde doppelt oder gar nicht zählt */
+export const hour = (at) => at.toISOString().slice(0, 13);
 
 /** Eine Messung einrechnen. results: [{ id, ok, ms }] */
 export function merge(state, results, now = new Date()) {
   const at = now.toISOString(), today = day(now), first = day(new Date(now - (KEEP_DAYS - 1) * 864e5));
+  const thisHour = hour(now), firstHour = hour(new Date(now - (KEEP_HOURS - 1) * 36e5));
   const next = { since: state?.since ?? at, updated: at, services: {}, incidents: structuredClone(state?.incidents ?? []) };
   for (const { id, ok, ms } of results) {
     const old = state?.services?.[id];
     const days = Object.fromEntries(Object.entries(old?.days ?? {}).filter(([d]) => d >= first));
     const [n, good] = days[today] ?? [0, 0];
     days[today] = [n + 1, good + (ok ? 1 : 0)];
-    next.services[id] = { ok, ms: ok ? ms : null, days };
+    const hours = Object.fromEntries(Object.entries(old?.hours ?? {}).filter(([h]) => h >= firstHour));
+    const [hn, hgood] = hours[thisHour] ?? [0, 0];
+    hours[thisHour] = [hn + 1, hgood + (ok ? 1 : 0)];
+    next.services[id] = { ok, ms: ok ? ms : null, days, hours };
   }
   const down = results.filter((r) => !r.ok).map((r) => r.id);
   const open = next.incidents.find((i) => !i.end);

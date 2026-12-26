@@ -29,6 +29,13 @@
       <div id="haus" class="house" aria-hidden="true"></div>
     </section>
     <div id="meldungen"></div>
+    <div id="zeitraum" class="range" hidden>
+      <span id="spanne"></span>
+      <div class="switch" role="group" aria-label="Zeitraum der Balken">
+        <button type="button" data-range="stunden" aria-pressed="false">Stündlich</button>
+        <button type="button" data-range="tage" aria-pressed="true">Täglich</button>
+      </div>
+    </div>
     <div id="dienste"></div>
     <section id="verlauf" class="history" hidden>
       <h2>Ausfälle</h2>
@@ -37,7 +44,7 @@
     <noscript><p class="note">Diese Seite braucht JavaScript, um den aktuellen Stand zu laden.</p></noscript>
   </main>
   <footer>
-    <p>Gemessen wird von außerhalb unserer Server, meist alle 5 bis 15 Minuten. Kurze Aussetzer dazwischen können fehlen.</p>
+    <p>Gemessen wird von außerhalb unserer Server, mehrmals am Tag. Aussetzer zwischen zwei Messungen können fehlen.</p>
     <nav aria-label="Rechtliches"><a href="https://ayvo-home.eu/support">Support</a><a href="https://ayvo-home.eu/impressum">Impressum</a><a href="https://ayvo-home.eu/datenschutz">Datenschutz</a></nav>
   </footer>
   <div id="tipp" class="tip" hidden></div>
