@@ -1,7 +1,7 @@
 // Ayvo Status: liest die Messwerte aus dem Branch "data" des Repositories, unabhängig vom Ayvo-Server.
 const LOCAL = ['localhost', '127.0.0.1'].includes(location.hostname);
 const DATA = LOCAL ? 'status.json' : 'https://raw.githubusercontent.com/ayvohome/ayvo-status/data/status.json';
-const STALE = 60 * 60_000; // älter: keine Aussage mehr
+const STALE = 20 * 60_000; // älter: keine Aussage mehr. GitHub lässt geplante Messungen oft stundenlang aus
 const $ = (id) => document.getElementById(id);
 const NS = 'http://www.w3.org/2000/svg';
 const ICONS = {
